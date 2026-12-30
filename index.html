@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Terry's MF Quiz</title>
+<meta name="description" content="Hear the clip, name the song and the artist, beat your friends.">
+<meta property="og:title" content="Terry's MF Quiz: music trivia with friends">
+<meta property="og:description" content="Hear the clip, name the song and the artist, beat your friends.">
+<meta name="theme-color" content="#ff9cc2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%232b0a1e'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23f0402c'/%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%23ff9cc2'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;800&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--pink:#ff9cc2;--deep:#f57fae;--ink:#2b0a1e;--red:#d92f1c;--white:#fff;--soft:#ffe3ee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}html{overflow-x:clip}
+body{margin:0;background:var(--pink);color:var(--ink);font:16px/1.45 'DM Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.num{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(44px,14vw,68px)} h2{font-size:28px;overflow-wrap:anywhere} p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:800;background:var(--white)}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--ink);color:var(--white);width:100%;min-height:56px;font-size:18px}
+.link{background:none;min-height:44px;padding:8px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+input{width:100%;min-height:54px;border:3px solid var(--ink);border-radius:14px;background:var(--white);padding:8px 16px;font-size:18px}
+input::placeholder{color:#7d5a6e}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:520px;margin:auto;min-height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 18px max(22px,env(safe-area-inset-bottom))}
+.stack{display:grid;gap:12px}.row{display:flex;gap:10px;align-items:center}.row>button{flex:none}.muted{font-size:14px;color:#5b2743}
+.err{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* the record */
+#deck{position:relative;margin:0 auto;width:min(88vw,400px);aspect-ratio:1;flex:none}
+#deck svg{display:block;width:100%;height:100%;overflow:visible}
+#disc{transform-origin:160px 160px;animation:spin 3s linear infinite;animation-play-state:paused}
+.playing #disc{animation-play-state:running}
+#arm{transform-origin:304px 40px;transform:rotate(-24deg);transition:transform .7s cubic-bezier(.5,0,.2,1)}
+.playing #arm{transform:rotate(0)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#label{position:absolute;inset:34%;border-radius:50%;display:grid;place-items:center;text-align:center;color:#fff;overflow:hidden;font-size:15px;font-weight:800;line-height:1.1}
+#label .num{font-size:clamp(40px,13vw,58px)} #label img{width:100%;height:100%;object-fit:cover}
+[data-phase=home] #deck{width:min(118vw,520px);margin:-34% -24% 28px auto}
+[data-phase=lobby] #deck{display:none}
+[data-phase=play] #deck,[data-phase=countdown] #deck,[data-phase=reveal] #deck,[data-phase=loading] #deck{width:min(74vw,37vh,340px);margin-block:8px 16px}
+[data-phase=final] #deck{display:none}
+
+/* top bar, scores */
+#bar{display:flex;justify-content:space-between;align-items:center;font-weight:800;min-height:44px}
+#scores{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:6px}
+#scores li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 14px;min-height:46px}
+#scores li.me{background:var(--white);box-shadow:inset 0 0 0 3px var(--ink)}#scores li.off{opacity:.55}
+#scores b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#scores span{font-variant-numeric:tabular-nums;font-weight:800}
+.tags{display:flex;gap:5px}.tags i{font-style:normal;font-size:13px;font-weight:800;padding:2px 8px;border-radius:99px;box-shadow:inset 0 0 0 2px #b9799a;color:#7a3d5c}
+.tags i.y{background:var(--ink);color:#fff;box-shadow:none}
+
+/* lobby */
+.code{background:var(--ink);color:#fff;border-radius:22px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.code .num{font-size:clamp(44px,14vw,60px);letter-spacing:.04em;color:var(--pink)}
+.code button{background:var(--red);color:#fff}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:800;padding:0;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:8px 14px;border-radius:99px;font-weight:600;background:var(--soft)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.guest .chips button{pointer-events:none}.guest .chips button[aria-pressed=false]{display:none}
+
+/* answering */
+.hits{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hits div{border-radius:14px;padding:10px 12px;border:3px dashed #a9557c;text-align:center;font-weight:800}
+.hits div.y{background:var(--ink);border:3px solid var(--ink);color:#fff}
+#note{min-height:22px;text-align:center;font-weight:600}
+.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.opts button{min-height:58px;padding:8px 10px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.opts button.on{background:var(--ink);color:#fff;opacity:1}
+.centre{text-align:center}.gain{font-weight:800;font-size:18px}
+a{color:inherit;font-weight:600;display:inline-block;padding:10px}
+
+/* podium */
+#podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;margin-top:20px}
+#podium div{text-align:center}#podium b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#podium .num{display:grid;place-items:center;margin-top:6px;border-radius:14px 14px 0 0;background:var(--ink);color:var(--pink);font-size:44px}
+#podium .first .num{background:var(--red);color:#fff;font-size:64px}
+</style>
+</head>
+<body>
+<main id="app" data-phase="home">
+  <div id="bar" hidden><span id="where"></span><button class="link" id="leave">Leave</button></div>
+  <div id="deck">
+    <svg viewBox="0 0 320 320" aria-hidden="true">
+      <circle cx="166" cy="170" r="154" fill="#e0709f"/>
+      <g id="disc"><circle cx="160" cy="160" r="154" fill="#2b0a1e"/>
+        <g fill="none" stroke="#4b2138" stroke-width="1.6"><circle cx="160" cy="160" r="142"/><circle cx="160" cy="160" r="133"/><circle cx="160" cy="160" r="121"/><circle cx="160" cy="160" r="112"/><circle cx="160" cy="160" r="98"/><circle cx="160" cy="160" r="86"/><circle cx="160" cy="160" r="72"/></g>
+        <path d="M160 160 72 34A154 154 0 0 1 116 12Z M160 160 248 286A154 154 0 0 1 204 308Z" fill="#ff9cc2" opacity=".2"/>
+        <circle cx="160" cy="160" r="54" fill="#d92f1c"/><circle cx="160" cy="160" r="46" fill="none" stroke="#ff9cc2" stroke-width="2"/></g>
+      <circle id="ring" cx="160" cy="160" r="149" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 160 160)" style="opacity:0"/>
+      <g id="arm"><path d="M304 40 L300 190 L262 236" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><path d="m270 218-22 26 12 10 22-26z" fill="#ffe3ee"/><circle cx="304" cy="40" r="17" fill="#fff"/><circle cx="304" cy="40" r="7" fill="#d92f1c"/></g>
+    </svg>
+    <div id="label"></div>
+  </div>
+  <button class="go" id="tap" hidden>Tap to hear the song</button>
+  <section id="panel" class="stack"></section>
+  <ul id="scores"></ul>
+</main>
+<audio id="audio" preload="auto" playsinline></audio>
+<script>
+{
+const $ = s => document.querySelector(s), app = $('#app'), panel = $('#panel'), audio = $('#audio');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = { get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } };
+let me = null, S = null, es = null, ends = 0, key = '', loaded = '', wake = null;
+try { me = JSON.parse(store.get('seat')) } catch {}
+const invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+
+async function api(action, more) {
+  const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...me, ...more }) });
+  let b = {}; try { b = await r.json() } catch {}
+  if (!r.ok) throw Object.assign(new Error(b.error || "Couldn't reach the game. Try again."), { status: r.status });
+  return b;
+}
+const send = (a, m) => api(a, m).catch(e => { note(e.status ? e.message : 'No connection. Try again.'); return {} });
+function note(t) { const n = $('#note'); if (n) n.textContent = t }
+
+/* sound: phones only allow it after a tap, so every tap on Create or Join wakes the player up */
+const silence = (() => { const n = 800, b = new DataView(new ArrayBuffer(44 + n)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128); return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })) })();
+let unlocked = false, heard = false; // heard: this round's clip has played for its full length
+function unlock() { if (unlocked) return; if (!loaded) audio.src = silence; audio.play().then(() => { unlocked = true }).catch(() => {}) }
+addEventListener('click', () => { if (!S || S.phase === 'lobby') unlock() });
+function sound(tapped) {
+  if (S?.clip && loaded !== S.clip) { audio.pause(); audio.src = S.clip; loaded = S.clip; heard = false; audio.load() }
+  if (S?.phase === 'countdown' && (heard || audio.currentTime > 0)) { heard = false; audio.currentTime = 0 }
+  if (S?.phase === 'play') {
+    const at = (S.total - (ends - Date.now())) / 1000;
+    if (audio.paused && !heard && (tapped === true || at < S.settings.seconds)) { if (at > 1.5 && at < S.settings.seconds) { try { audio.currentTime = at } catch {} } audio.play().then(() => { $('#tap').hidden = true }).catch(e => { if (e.name === 'NotAllowedError') $('#tap').hidden = false }) }
+  } else { $('#tap').hidden = true; if (S?.phase !== 'reveal') { if (loaded) audio.pause() } }
+}
+$('#tap').onclick = () => sound(true);
+function stopOnTime() {
+  if (loaded && !heard && S && audio.currentTime >= S.settings.seconds) { heard = true; audio.pause() }
+  app.classList.toggle('playing', !!loaded && !audio.paused);
+}
+audio.ontimeupdate = stopOnTime;
+audio.onerror = () => { if (loaded && S?.phase === 'play') note("This clip won't load on your phone. The host can skip it.") };
+
+/* connection */
+function connect() {
+  es?.close();
+  es = new EventSource(`/events?code=${me.code}&token=${me.token}`);
+  es.onmessage = e => { S = JSON.parse(e.data); ends = Date.now() + S.left; paint() };
+  es.onerror = () => { if (es.readyState === 2) setTimeout(check, 1500) };
+}
+async function check() {
+  if (!me) return;
+  try { await api('ping'); if (!es || es.readyState === 2) connect() }
+  catch (e) { if (e.status === 404) home("That room has closed, or you were removed from it."); else setTimeout(check, 2500) }
+}
+setInterval(() => { if (me) check() }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { check(); awake(); if (S?.phase === 'play') sound() } });
+async function awake() { try { if (!wake || wake.released) wake = await navigator.wakeLock.request('screen') } catch {} }
+
+/* home */
+function home(msg = '') {
+  es?.close(); es = me = S = null; key = ''; store.set('seat', null); audio.pause();
+  app.dataset.phase = 'home'; app.classList.remove('playing'); $('#bar').hidden = true; $('#scores').innerHTML = $('#label').innerHTML = ''; $('#ring').style.opacity = 0; $('#tap').hidden = true;
+  panel.className = 'stack';
+  panel.innerHTML = `<h1>Terry's MF Quiz</h1><p>Hear the clip. Name the song and the artist. One point for each.</p>
+    ${msg ? `<p class="err" role="alert">${esc(msg)}</p>` : ''}
+    <input id="name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname">
+    <form id="join" class="row"><input id="code" maxlength="4" placeholder="Room code" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase"><button style="min-height:54px;background:var(--red);color:#fff">Join</button></form>
+    <button class="go" id="create"${invited ? ' hidden' : ''}>Start a new room</button><p id="note" role="status"></p>`;
+  $('#name').value = store.get('name') || ''; $('#code').value = invited;
+  const enter = async (action, more) => {
+    const name = $('#name').value.trim(); if (!name) { note('Add your name first.'); return $('#name').focus() }
+    store.set('name', name); unlock(); note('Connecting…');
+    try { me = null; me = await api(action, { name, ...more }); store.set('seat', JSON.stringify(me)); history.replaceState(null, '', '?room=' + me.code); connect(); awake() }
+    catch (e) { note(e.status ? e.message : 'No connection. Try again.') }
+  };
+  $('#create').onclick = () => enter('create');
+  $('#join').onsubmit = e => { e.preventDefault(); const code = $('#code').value.trim(); code.length === 4 ? enter('join', { code }) : note('Room codes have four letters.') };
+}
+$('#leave').onclick = async () => { await send('leave'); history.replaceState(null, '', '/'); home() };
+
+/* screens: built once per phase, then patched, so typing is never interrupted */
+const isHost = () => S.you === S.host;
+const chips = (id, label, items) => `<fieldset id="${id}"><legend>${label}</legend><div class="chips">${items.map(([v, t]) => `<button type="button" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></fieldset>`;
+const screens = {
+  lobby() {
+    const h = isHost();
+    panel.classList.toggle('guest', !h);
+    return `<div class="code"><div>Room code<div class="num">${esc(S.code)}</div></div><button id="invite">Invite</button></div>
+      <p class="err" id="err" role="alert" hidden></p>
+      ${chips('categories', 'Music', S.categories.map(c => [c, c]))}
+      ${h ? '<div><label for="artists"><b>Or only these artists</b></label><input id="artists" maxlength="300" placeholder="Queen, ABBA, Drake" autocomplete="off" style="margin-top:8px"></div>' : '<p id="only"></p>'}
+      ${chips('mode', 'Answers', [['type', 'Type it'], ['choice', 'Pick from four']])}
+      ${chips('rounds', 'Songs', [5, 10, 15, 20].map(n => [n, n]))}
+      ${chips('seconds', `Clip length, then ${S.answer_time} seconds to answer`, S.clips.map(n => [n, n + ' seconds']))}
+      ${h ? '<button class="go" id="start">Start the game</button>' : '<p class="centre"><b>Waiting for the host to start.</b></p>'}<p id="note" role="status"></p>`;
+  },
+  loading: () => `<h2 class="centre">Finding a song…</h2>`,
+  countdown: () => `<h2 class="centre">Get ready</h2><p class="centre">Turn your volume up.</p>`,
+  play: () => (S.settings.mode === 'type'
+    ? `<div class="hits"><div data-hit="song">Song</div><div data-hit="artist">Artist</div></div>
+      <form id="guess" class="row"><input id="text" maxlength="100" placeholder="Song or artist" aria-label="Guess the song or the artist" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button style="min-height:54px;background:var(--red);color:#fff">Guess</button></form>`
+    : ['song', 'artist'].map(k => `<fieldset><legend>${k === 'song' ? 'Which song?' : 'Which artist?'}</legend><div class="opts" data-kind="${k}">${S.options[k].map(o => `<button type="button">${esc(o)}</button>`).join('')}</div></fieldset>`).join(''))
+    + `<p id="note" role="status"></p>${isHost() ? '<button class="link" id="skip">Skip this song</button>' : ''}`,
+  reveal() {
+    const a = S.answer, g = S.players.find(p => p.id === S.you)?.gain || 0;
+    return `<div class="centre"><h2>${esc(a.title)}</h2><p style="font-size:18px">${esc(a.artist)}</p>
+      <p class="gain" style="margin-top:8px">${g ? `You scored ${g} ${g === 1 ? 'point' : 'points'}` : 'No points this time'}</p>
+      ${/^https:/.test(a.link || '') ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Listen on ${esc(a.store)}</a>` : ''}</div>
+      ${isHost() ? `<button class="go" id="skip">${S.round < S.settings.rounds ? 'Next song' : 'See the results'}</button>` : ''}`;
+  },
+  final() {
+    const r = ranked(), first = r.filter(p => p.score === r[0].score), title = !r[0].score ? 'Nobody scored' : first.length > 1 ? 'It’s a tie' : `${esc(r[0].name)} wins`;
+    const col = p => { if (!p) return '<div></div>'; const place = r.findIndex(q => q.score === p.score); return `<div class="${place ? '' : 'first'}"><b>${esc(p.name)}</b>${p.score}<div class="num" style="height:${[170, 120, 84][place]}px">${place + 1}</div></div>` };
+    return `<h1 class="centre" style="font-size:clamp(36px,11vw,52px);overflow-wrap:anywhere">${title}</h1><div id="podium">${col(r[1])}${col(r[0])}${col(r[2])}</div>
+      ${isHost() ? '<button class="go" id="again">Play again</button>' : '<p class="centre"><b>Waiting for the host to go again.</b></p>'}`;
+  },
+};
+const live = p => p.score + (S.phase === 'play' ? p.gain : 0);
+const ranked = () => [...S.players].sort((a, b) => live(b) - live(a));
+function paint() {
+  const k = [S.phase, S.round, isHost()].join();
+  app.dataset.phase = S.phase;
+  $('#bar').hidden = false;
+  $('#where').textContent = S.round && S.phase !== 'final' ? `Song ${S.round} of ${S.settings.rounds}` : S.phase === 'final' ? 'Final scores' : '';
+  if (k !== key) {
+    key = k; panel.className = 'stack'; panel.innerHTML = screens[S.phase](); wire(); tick(true);
+    if (S.phase !== 'lobby') scrollTo(0, 0);
+    if (S.phase === 'play' && matchMedia('(pointer:fine)').matches) $('#text')?.focus();
+  }
+  patch(); sound();
+}
+function patch() {
+  const st = S.settings, mine = S.mine;
+  if (S.phase === 'lobby') {
+    const own = st.artists.length > 0;
+    for (const id of ['categories', 'mode', 'rounds', 'seconds']) for (const b of document.querySelectorAll(`#${id} button`))
+      b.setAttribute('aria-pressed', id === 'categories' ? !own && st.categories.includes(b.dataset.v) : String(st[id]) === b.dataset.v);
+    const e = $('#err'); e.hidden = !S.error; e.textContent = S.error;
+    const o = $('#only'); if (o) { o.hidden = !own; o.textContent = 'Only ' + st.artists.join(', '); $('#categories').hidden = own }
+  }
+  for (const d of document.querySelectorAll('[data-hit]')) { const v = mine[d.dataset.hit]; d.classList.toggle('y', v > 0); d.textContent = (d.dataset.hit === 'song' ? 'Song' : 'Artist') + (v ? ` +${v}` : '') }
+  if ($('#guess')) $('#guess').hidden = mine.song > 0 && mine.artist > 0;
+  if (S.phase === 'play' && mine.song && mine.artist) note('You got both!');
+  for (const g of document.querySelectorAll('.opts')) { const p = mine[g.dataset.kind + 'Pick']; for (const b of g.children) { b.disabled = p !== null; b.classList.toggle('on', p === b.textContent) } }
+  const lobby = S.phase === 'lobby';
+  $('#scores').innerHTML = ranked().map(p => `<li class="${p.id === S.you ? 'me ' : ''}${p.on ? '' : 'off'}"><b>${esc(p.name)}${p.id === S.host ? ' (host)' : ''}</b>${
+    lobby ? (isHost() && p.id !== S.you ? `<button class="link" data-kick="${esc(p.id)}">Remove</button>` : '<i></i>') + `<span>${p.on ? '' : 'Away'}</span>`
+    : `<div class="tags">${S.phase === 'play' || S.phase === 'reveal' ? `<i class="${p.song ? 'y' : ''}">Song</i><i class="${p.artist ? 'y' : ''}">Artist</i>` : ''}</div><span>${live(p)}</span>`}</li>`).join('');
+}
+$('#scores').onclick = e => { const id = e.target.dataset.kick; if (id) send('kick', { id }) };
+const set = s => send('settings', { settings: s });
+function wire() {
+  const on = (s, f) => { const e = $(s); if (e) e.onclick = f };
+  on('#invite', async () => {
+    const url = `${location.origin}/?room=${S.code}`;
+    if (navigator.share) { try { await navigator.share({ title: "Terry's MF Quiz", text: `Join my music trivia room, code ${S.code}`, url }); return } catch (e) { if (e.name === 'AbortError') return } }
+    try { await navigator.clipboard.writeText(url); $('#invite').textContent = 'Link copied' } catch { note(url) }
+  });
+  if (S.phase === 'lobby' && isHost()) {
+    // Filled once, never from later updates, so a late update can't wipe what the host just typed
+    $('#artists').value = S.settings.artists.join(', ');
+    $('#categories').onclick = e => { const v = e.target.dataset.v; if (!v) return; const own = S.settings.artists.length, c = S.settings.categories; $('#artists').value = '';
+      set({ artists: '', categories: own ? [v] : c.includes(v) ? c.filter(x => x !== v) : [...c, v] }) };
+    $('#mode').onclick = e => e.target.dataset.v && set({ mode: e.target.dataset.v });
+    for (const id of ['rounds', 'seconds']) $('#' + id).onclick = e => e.target.dataset.v && set({ [id]: +e.target.dataset.v });
+    $('#artists').onchange = e => set({ artists: e.target.value });
+    $('#start').onclick = () => { $('#start').disabled = true; send('start', { settings: { artists: $('#artists').value } }).then(() => setTimeout(() => { const b = $('#start'); if (b) b.disabled = false }, 800)) };
+  }
+  on('#skip', () => send('skip', { round: S.round })); on('#again', () => send('lobby'));
+  const f = $('#guess');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const t = $('#text'), text = t.value.trim(); if (!text) return; t.focus();
+    const r = await send('guess', { text, round: S.round });
+    if (r.slow || r.late) return; if (!('song' in r)) return;
+    if (r.song || r.artist) { t.value = ''; if (!(S.mine.song && S.mine.artist)) note(r.song && !r.artist ? 'That’s the song! Who’s it by?' : 'That’s the artist! What’s the song?') }
+    else { note(r.close ? 'So close. Check the spelling.' : 'Not that one.'); t.select(); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake') }
+  };
+  for (const g of document.querySelectorAll('.opts')) g.onclick = e => { const i = [...g.children].indexOf(e.target); if (i >= 0) send('pick', { kind: g.dataset.kind, index: i, round: S.round }) };
+}
+let shown = '';
+function tick(force) {
+  if (!S) { shown = ''; return }
+  const left = Math.max(0, ends - Date.now()), ring = $('#ring'), timed = S.phase === 'play';
+  ring.style.opacity = timed ? 1 : 0; if (timed) ring.style.strokeDashoffset = 100 - 100 * left / S.total;
+  const art = S.phase === 'reveal' && /^https:/.test(S.answer?.art || '') ? S.answer.art : '';
+  const now = art ? 'art' + art : ['play', 'countdown'].includes(S.phase) ? String(Math.ceil(left / 1000)) : '';
+  if (now === shown && force !== true) return; shown = now;
+  $('#label').innerHTML = art ? `<img src="${esc(art)}" alt="Album cover">` : now && `<span class="num">${now}</span>`;
+}
+setInterval(() => { tick(); stopOnTime() }, 100);
+if (me?.code && (!invited || invited === me.code)) { panel.innerHTML = `<h1>Terry's MF Quiz</h1><p>Getting you back in…</p>`; check() } else home();
+}
+</script>
+</body>
+</html>

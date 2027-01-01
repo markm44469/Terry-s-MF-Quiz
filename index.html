@@ -79,6 +79,17 @@ a{color:inherit;font-weight:600;display:inline-block;padding:10px}
 #podium div{text-align:center}#podium b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #podium .num{display:grid;place-items:center;margin-top:6px;border-radius:14px 14px 0 0;background:var(--ink);color:var(--pink);font-size:44px}
 #podium .first .num{background:var(--red);color:#fff;font-size:64px}
+
+/* trash talk */
+#talk{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:2;background:var(--red);color:#fff;border-radius:99px;min-height:52px;padding:10px 20px;box-shadow:0 0 0 4px var(--pink)}
+main{padding-bottom:max(92px,calc(76px + env(safe-area-inset-bottom)))}[data-phase=home]{padding-bottom:22px}
+#pops{position:fixed;z-index:3;top:max(60px,calc(46px + env(safe-area-inset-top)));left:50%;width:min(92vw,440px);transform:translateX(-50%);display:grid;gap:8px;pointer-events:none}
+.pop{justify-self:start;max-width:100%;background:var(--white);border:3px solid var(--ink);border-radius:18px 18px 18px 4px;padding:8px 14px;overflow-wrap:anywhere;animation:pop .25s}
+.pop.at{background:var(--ink);color:#fff}.pop b,#log b{display:block;font-size:14px}
+@keyframes pop{from{transform:translateY(-12px) scale(.9);opacity:0}}
+dialog{border:0;color:inherit;background:var(--soft);width:min(100vw,520px);max-width:none;max-height:100dvh;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18px 22px;border-radius:0 0 24px 24px;overflow-y:auto}
+dialog::backdrop{background:#2b0a1eb0}dialog .chips button{background:var(--white)}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:8px}#log li{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -100,6 +111,17 @@ a{color:inherit;font-weight:600;display:inline-block;padding:10px}
   <section id="panel" class="stack"></section>
   <ul id="scores"></ul>
 </main>
+<button id="talk" hidden>Trash talk</button>
+<div id="pops" aria-live="polite"></div>
+<dialog id="sheet" aria-labelledby="sheetname"><div class="stack">
+  <div class="row" style="justify-content:space-between"><h2 id="sheetname">Trash talk</h2><button class="link" id="shut">Close</button></div>
+  <div id="aim" class="chips" role="group" aria-label="Who it's for"></div>
+  <form id="say" class="row"><input id="words" maxlength="140" placeholder="Say something" aria-label="Your message" autocomplete="off" enterkeyhint="send"><button style="min-height:54px;background:var(--red);color:#fff">Send</button></form>
+  <p id="saynote" role="status" class="muted">Typed messages sent during a song show up with the answer. The quick ones below land right away.</p>
+  <div id="taunts" class="chips"></div>
+  <ul id="log"></ul>
+  <button class="link" id="mute" style="justify-self:start"></button>
+</div></dialog>
 <audio id="audio" preload="auto" playsinline></audio>
 <script>
 {
@@ -142,11 +164,51 @@ function stopOnTime() {
 audio.ontimeupdate = stopOnTime;
 audio.onerror = () => { if (loaded && S?.phase === 'play') note("This clip won't load on your phone. The host can skip it.") };
 
+/* songs this phone has heard, so new rooms start with fresh ones */
+const heardSongs = () => { try { return JSON.parse(store.get('heard')) || [] } catch { return [] } };
+const hear = m => { const h = heardSongs(); if (h[h.length - 1] !== m) store.set('heard', JSON.stringify([...h.filter(x => x !== m), m].slice(-800))) };
+
+/* trash talk */
+let chat = [], aim = '', muted = store.get('muted') === '1';
+const who = m => esc(m.name) + (m.to ? ` to ${m.to === S?.you ? 'you' : esc(m.toName)}` : '');
+const sheet = $('#sheet');
+function log() {
+  $('#log').innerHTML = muted ? '' : [...chat].reverse().map(m => `<li><b>${who(m)}</b>${esc(m.text)}</li>`).join('');
+  $('#mute').textContent = muted ? 'Show trash talk on my phone' : 'Hide trash talk on my phone';
+}
+function aims() {
+  const others = S.players.filter(p => p.id !== S.you); if (!others.some(p => p.id === aim)) aim = '';
+  $('#aim').innerHTML = [{ id: '', name: 'Everyone' }, ...others].map(p => `<button type="button" data-to="${esc(p.id)}" aria-pressed="${p.id === aim}">${esc(p.name)}</button>`).join('');
+}
+function heardTalk(m) {
+  chat = [...chat, m].slice(-40); log();
+  if (muted || sheet.open) return;
+  const d = document.createElement('div'); d.className = 'pop' + (m.to && m.to === S?.you ? ' at' : ''); d.innerHTML = `<b>${who(m)}</b>${esc(m.text)}`;
+  $('#pops').append(d); while ($('#pops').children.length > 3) $('#pops').firstChild.remove();
+  setTimeout(() => d.remove(), 5000);
+}
+const sayNote = t => { $('#saynote').textContent = t };
+async function say(what) {
+  try { const r = await api('say', { to: aim, ...what }); $('#words').value = what.text ? '' : $('#words').value;
+    if (S?.phase === 'play' || S?.phase === 'countdown') { sheet.close(); if (r.wait) note('Your trash talk lands with the answer.') } else sayNote('Sent.') }
+  catch (e) { sayNote(e.status ? e.message : 'No connection. Try again.') }
+}
+$('#talk').onclick = () => { aims(); log(); sheet.showModal(); document.activeElement?.blur() };
+$('#shut').onclick = () => sheet.close();
+sheet.onclick = e => { if (e.target === sheet && e.offsetY > sheet.offsetHeight) sheet.close() };
+$('#aim').onclick = e => { if ('to' in e.target.dataset) { aim = e.target.dataset.to; aims() } };
+$('#say').onsubmit = e => { e.preventDefault(); const text = $('#words').value.trim(); if (text) say({ text }) };
+$('#taunts').onclick = e => { if (e.target.dataset.n) say({ taunt: +e.target.dataset.n }) };
+$('#mute').onclick = () => { muted = !muted; store.set('muted', muted ? '1' : null); if (muted) $('#pops').innerHTML = ''; log() };
+
 /* connection */
 function connect() {
   es?.close();
   es = new EventSource(`/events?code=${me.code}&token=${me.token}`);
   es.onmessage = e => { S = JSON.parse(e.data); ends = Date.now() + S.left; paint() };
+  es.addEventListener('talks', e => { const d = JSON.parse(e.data); chat = d.chat; log();
+    $('#taunts').innerHTML = d.taunts.map((t, i) => `<button type="button" data-n="${i}">${esc(t)}</button>`).join('') });
+  es.addEventListener('talk', e => heardTalk(JSON.parse(e.data)));
   es.onerror = () => { if (es.readyState === 2) setTimeout(check, 1500) };
 }
 async function check() {
@@ -162,6 +224,7 @@ async function awake() { try { if (!wake || wake.released) wake = await navigato
 function home(msg = '') {
   es?.close(); es = me = S = null; key = ''; store.set('seat', null); audio.pause();
   app.dataset.phase = 'home'; app.classList.remove('playing'); $('#bar').hidden = true; $('#scores').innerHTML = $('#label').innerHTML = ''; $('#ring').style.opacity = 0; $('#tap').hidden = true;
+  $('#talk').hidden = true; $('#pops').innerHTML = ''; chat = []; aim = ''; if (sheet.open) sheet.close();
   panel.className = 'stack';
   panel.innerHTML = `<h1>Terry's MF Quiz</h1><p>Hear the clip. Name the song and the artist. One point for each.</p>
     ${msg ? `<p class="err" role="alert">${esc(msg)}</p>` : ''}
@@ -189,7 +252,9 @@ const screens = {
     panel.classList.toggle('guest', !h);
     return `<div class="code"><div>Room code<div class="num">${esc(S.code)}</div></div><button id="invite">Invite</button></div>
       <p class="err" id="err" role="alert" hidden></p>
-      ${chips('categories', 'Music', S.categories.map(c => [c, c]))}
+      ${chips('years', 'Years', [['', 'Any year'], ...S.years.map(c => [c, c])])}
+      ${chips('genres', 'Genre', [['', 'Any genre'], ...S.genres.map(c => [c, c])])}
+      <p id="matches" role="status"></p>
       ${h ? '<div><label for="artists"><b>Or only these artists</b></label><input id="artists" maxlength="300" placeholder="Queen, ABBA, Drake" autocomplete="off" style="margin-top:8px"></div>' : '<p id="only"></p>'}
       ${chips('mode', 'Answers', [['type', 'Type it'], ['choice', 'Pick from four']])}
       ${chips('rounds', 'Songs', [5, 10, 15, 20].map(n => [n, n]))}
@@ -208,7 +273,7 @@ const screens = {
     return `<div class="centre"><h2>${esc(a.title)}</h2><p style="font-size:18px">${esc(a.artist)}</p>
       <p class="gain" style="margin-top:8px">${g ? `You scored ${g} ${g === 1 ? 'point' : 'points'}` : 'No points this time'}</p>
       ${/^https:/.test(a.link || '') ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Listen on ${esc(a.store)}</a>` : ''}</div>
-      ${isHost() ? `<button class="go" id="skip">${S.round < S.settings.rounds ? 'Next song' : 'See the results'}</button>` : ''}`;
+      ${isHost() ? `<button class="go" id="skip">${S.round < S.rounds ? 'Next song' : 'See the results'}</button>` : ''}`;
   },
   final() {
     const r = ranked(), first = r.filter(p => p.score === r[0].score), title = !r[0].score ? 'Nobody scored' : first.length > 1 ? 'It’s a tie' : `${esc(r[0].name)} wins`;
@@ -222,8 +287,8 @@ const ranked = () => [...S.players].sort((a, b) => live(b) - live(a));
 function paint() {
   const k = [S.phase, S.round, isHost()].join();
   app.dataset.phase = S.phase;
-  $('#bar').hidden = false;
-  $('#where').textContent = S.round && S.phase !== 'final' ? `Song ${S.round} of ${S.settings.rounds}` : S.phase === 'final' ? 'Final scores' : '';
+  $('#bar').hidden = false; $('#talk').hidden = false; if (S.answer?.mark) hear(S.answer.mark); if (sheet.open) aims();
+  $('#where').textContent = S.round && S.phase !== 'final' ? `Song ${S.round} of ${S.rounds}` : S.phase === 'final' ? 'Final scores' : '';
   if (k !== key) {
     key = k; panel.className = 'stack'; panel.innerHTML = screens[S.phase](); wire(); tick(true);
     if (S.phase !== 'lobby') scrollTo(0, 0);
@@ -235,10 +300,11 @@ function patch() {
   const st = S.settings, mine = S.mine;
   if (S.phase === 'lobby') {
     const own = st.artists.length > 0;
-    for (const id of ['categories', 'mode', 'rounds', 'seconds']) for (const b of document.querySelectorAll(`#${id} button`))
-      b.setAttribute('aria-pressed', id === 'categories' ? !own && st.categories.includes(b.dataset.v) : String(st[id]) === b.dataset.v);
+    for (const id of ['years', 'genres', 'mode', 'rounds', 'seconds']) for (const b of document.querySelectorAll(`#${id} button`))
+      b.setAttribute('aria-pressed', Array.isArray(st[id]) ? !own && (b.dataset.v ? st[id].includes(b.dataset.v) : !st[id].length) : String(st[id]) === b.dataset.v);
     const e = $('#err'); e.hidden = !S.error; e.textContent = S.error;
-    const o = $('#only'); if (o) { o.hidden = !own; o.textContent = 'Only ' + st.artists.join(', '); $('#categories').hidden = own }
+    const o = $('#only'); if (o) { o.hidden = !own; o.textContent = 'Only ' + st.artists.join(', '); $('#years').hidden = $('#genres').hidden = own }
+    const m = $('#matches'), n = S.matches; m.hidden = own; m.textContent = !n ? 'No songs match. Add another decade or genre.' : n < st.rounds ? `Only ${n} ${n === 1 ? 'song matches' : 'songs match'}, so the game will stop at ${n}.` : `${n} songs to draw from.`
   }
   for (const d of document.querySelectorAll('[data-hit]')) { const v = mine[d.dataset.hit]; d.classList.toggle('y', v > 0); d.textContent = (d.dataset.hit === 'song' ? 'Song' : 'Artist') + (v ? ` +${v}` : '') }
   if ($('#guess')) $('#guess').hidden = mine.song > 0 && mine.artist > 0;
@@ -261,12 +327,15 @@ function wire() {
   if (S.phase === 'lobby' && isHost()) {
     // Filled once, never from later updates, so a late update can't wipe what the host just typed
     $('#artists').value = S.settings.artists.join(', ');
-    $('#categories').onclick = e => { const v = e.target.dataset.v; if (!v) return; const own = S.settings.artists.length, c = S.settings.categories; $('#artists').value = '';
-      set({ artists: '', categories: own ? [v] : c.includes(v) ? c.filter(x => x !== v) : [...c, v] }) };
+    for (const id of ['years', 'genres']) $('#' + id).onclick = e => {
+      const v = e.target.dataset.v; if (v === undefined) return;
+      const was = S.settings.artists.length ? [] : S.settings[id]; $('#artists').value = '';
+      set({ artists: '', [id]: !v ? [] : was.includes(v) ? was.filter(x => x !== v) : [...was, v] });
+    };
     $('#mode').onclick = e => e.target.dataset.v && set({ mode: e.target.dataset.v });
     for (const id of ['rounds', 'seconds']) $('#' + id).onclick = e => e.target.dataset.v && set({ [id]: +e.target.dataset.v });
     $('#artists').onchange = e => set({ artists: e.target.value });
-    $('#start').onclick = () => { $('#start').disabled = true; send('start', { settings: { artists: $('#artists').value } }).then(() => setTimeout(() => { const b = $('#start'); if (b) b.disabled = false }, 800)) };
+    $('#start').onclick = () => { $('#start').disabled = true; send('start', { heard: heardSongs(), settings: { artists: $('#artists').value } }).then(() => setTimeout(() => { const b = $('#start'); if (b) b.disabled = false }, 800)) };
   }
   on('#skip', () => send('skip', { round: S.round })); on('#again', () => send('lobby'));
   const f = $('#guess');

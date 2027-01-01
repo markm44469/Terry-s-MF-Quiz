@@ -18,7 +18,13 @@ With Node 18 or newer installed, run `node server.js` in this folder and open ht
 
 ## Change the songs
 
-Edit `songs.js`. Each line is `Title|Artist`. A new heading adds a new category.
+Edit `songs.js`. Songs sit under their decade, one per line, as `Title|Artist|Genre, Genre`. A new decade heading or genre name becomes a new choice in the game. If no clip can be found for a song, the game skips it.
+
+Each phone remembers the last 800 songs it heard. When its owner hosts a game, those songs go to the back of the line.
+
+## Change the trash talk
+
+The quick lines are in the `TAUNTS` list in `server.js`.
 
 ## Settings
 
